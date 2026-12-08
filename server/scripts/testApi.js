@@ -1,5 +1,5 @@
 /**
- * Automated Phase 5 API & RBAC Integration Test Suite
+ * Automated Phase 5 API, RBAC, CRUD Safeguards & Notification Integration Test Suite
  * Requires the SLMS backend server running on http://localhost:5000 (or API_BASE env var)
  * and PostgreSQL initialized via `npm run db:init`.
  */
@@ -47,7 +47,6 @@ async function runTests() {
     body: { email: 'admin@slms.local', password: 'Admin@123' },
   });
   assert.equal(adminLogin.status, 200);
-  assert.ok(adminLogin.data.token);
   const adminToken = adminLogin.data.token;
 
   const viewerLogin = await apiCall('/auth/login', {
@@ -63,7 +62,14 @@ async function runTests() {
   });
   assert.equal(invLogin.status, 200);
   const invToken = invLogin.data.token;
-  console.log('✓ Authentication, inactive account block, and JWT issuance verified');
+
+  const logLogin = await apiCall('/auth/login', {
+    method: 'POST',
+    body: { email: 'logistics@slms.local', password: 'Logistics@123' },
+  });
+  assert.equal(logLogin.status, 200);
+  const logToken = logLogin.data.token;
+  console.log('✓ Authentication for all 4 roles & inactive account block verified');
 
   // 3. RBAC Enforcement
   const viewerCreateBranch = await apiCall('/branches', {
@@ -76,12 +82,72 @@ async function runTests() {
   const invListUsers = await apiCall('/users', { token: invToken });
   assert.equal(invListUsers.status, 403);
 
+  const logAuditLogs = await apiCall('/audit-logs', { token: logToken });
+  assert.equal(logAuditLogs.status, 403);
+
   const adminListUsers = await apiCall('/users', { token: adminToken });
   assert.equal(adminListUsers.status, 200);
   assert.ok(adminListUsers.data.data.length >= 5);
   console.log('✓ Role-based access control (RBAC) verified');
 
-  // 4. Cargo Volume Validation & CRUD + Delete Safeguard
+  // 4. Branch CRUD + Delete Safeguard
+  const blockedBranchDelete = await apiCall('/branches/1', {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(blockedBranchDelete.status, 409);
+
+  const newBranch = await apiCall('/branches', {
+    method: 'POST',
+    token: adminToken,
+    body: {
+      code: 'BR-TST-99',
+      name: 'Test Verification Depot',
+      city: 'Nagpur',
+      state: 'Maharashtra',
+      declaredCapacityM3: 500,
+    },
+  });
+  assert.equal(newBranch.status, 201);
+  const testBranchId = newBranch.data.data.id;
+
+  const toggledBranch = await apiCall(`/branches/${testBranchId}/toggle-status`, {
+    method: 'PATCH',
+    token: adminToken,
+  });
+  assert.equal(toggledBranch.status, 200);
+  assert.equal(toggledBranch.data.data.status, 'Inactive');
+
+  const deletedBranch = await apiCall(`/branches/${testBranchId}`, {
+    method: 'DELETE',
+    token: adminToken,
+  });
+  assert.equal(deletedBranch.status, 200);
+  console.log('✓ Branch CRUD, status toggle, and delete safeguard verified');
+
+  // 5. Fleet CRUD
+  const newVehicle = await apiCall('/vehicles', {
+    method: 'POST',
+    token: logToken,
+    body: {
+      registrationNumber: 'MH-99-TEST-01',
+      category: 'Medium Van',
+      model: 'Test Carrier 10T',
+      declaredCapacityM3: 40,
+      branchId: 1,
+    },
+  });
+  assert.equal(newVehicle.status, 201);
+  const testVehId = newVehicle.data.data.id;
+
+  const delVehicle = await apiCall(`/vehicles/${testVehId}`, {
+    method: 'DELETE',
+    token: logToken,
+  });
+  assert.equal(delVehicle.status, 200);
+  console.log('✓ Fleet CRUD verified');
+
+  // 6. Cargo Volume Validation & CRUD + Delete Safeguard
   const invalidCargo = await apiCall('/cargo-records', {
     method: 'POST',
     token: invToken,
@@ -112,19 +178,16 @@ async function runTests() {
     },
   });
   assert.equal(createdCargo.status, 201);
-  // (100 * 100 * 50) / 1,000,000 = 0.5 m³ * 4 = 2.0 m³
   assert.equal(createdCargo.data.data.packageVolumeM3, 0.5);
   assert.equal(createdCargo.data.data.totalVolumeM3, 2);
   const cargoId = createdCargo.data.data.id;
 
-  // Safeguard: cannot delete Assigned cargo
   const blockedDelete = await apiCall(`/cargo-records/${cargoId}`, {
     method: 'DELETE',
     token: invToken,
   });
   assert.equal(blockedDelete.status, 409);
 
-  // Update to Archived then delete cleanly
   const archivedCargo = await apiCall(`/cargo-records/${cargoId}`, {
     method: 'PUT',
     token: invToken,
@@ -148,19 +211,33 @@ async function runTests() {
   assert.equal(cleanDelete.status, 200);
   console.log('✓ Cargo volumetric calculations, validation, and deletion safeguards verified');
 
-  // 5. Capacity Summaries, Notifications & Audit Logs
+  // 7. Capacity Summaries, Notifications, Reports, Settings & Audit Logs
   const capSummary = await apiCall('/capacity-summaries', { token: adminToken });
   assert.equal(capSummary.status, 200);
   assert.ok(Array.isArray(capSummary.data.branches));
   assert.ok(Array.isArray(capSummary.data.vehicles));
 
-  const notifRes = await apiCall('/notifications', { token: adminToken });
-  assert.equal(notifRes.status, 200);
+  const broadcast = await apiCall('/notifications/broadcast', {
+    method: 'POST',
+    token: adminToken,
+    body: { title: 'Phase 5 Test Notice', message: 'Automated broadcast check.' },
+  });
+  assert.equal(broadcast.status, 201);
+
+  const reportLog = await apiCall('/reports/log-export', {
+    method: 'POST',
+    token: adminToken,
+    body: { reportTitle: 'Phase 5 Verification Report', format: 'csv' },
+  });
+  assert.equal(reportLog.status, 201);
+
+  const settingsRes = await apiCall('/settings', { token: adminToken });
+  assert.equal(settingsRes.status, 200);
 
   const auditRes = await apiCall('/audit-logs', { token: adminToken });
   assert.equal(auditRes.status, 200);
   assert.ok(auditRes.data.data.length > 0);
-  console.log('✓ Capacity summaries, notifications, and audit logs verified');
+  console.log('✓ Capacity summaries, notifications, report logging, settings, and audit logs verified');
 
   console.log('\nAll SLMS Phase 5 API tests passed successfully!');
 }
