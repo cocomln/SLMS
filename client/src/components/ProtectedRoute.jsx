@@ -3,8 +3,16 @@ import { useAuth } from '../context/AuthContext';
 import { hasPermission } from '../utils/permissions';
 
 export default function ProtectedRoute({ children, requiredPermission }) {
-  const { user } = useAuth();
+  const { user, authLoading } = useAuth();
   const location = useLocation();
+
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-medium text-slate-500">
+        Verifying session...
+      </div>
+    );
+  }
 
   if (!user) {
     return <Navigate to="/login" state={{ from: location }} replace />;

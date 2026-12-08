@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Save, CheckCircle2 } from 'lucide-react';
 import { useData } from '../context/DataContext';
 
@@ -7,13 +7,18 @@ export default function SettingsPage() {
   const [form, setForm] = useState(settings);
   const [saved, setSaved] = useState(false);
 
-  const handleSave = (e) => {
+  useEffect(() => {
+    setForm(settings);
+  }, [settings]);
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    updateSettings({
+    const res = await updateSettings({
       ...form,
       capacityWarningThresholdPct: Number(form.capacityWarningThresholdPct),
       maintenanceReminderDays: Number(form.maintenanceReminderDays),
     });
+    if (res && !res.ok) return;
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   };

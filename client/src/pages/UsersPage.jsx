@@ -74,7 +74,7 @@ export default function UsersPage() {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -91,7 +91,7 @@ export default function UsersPage() {
       return;
     }
 
-    const res = editingUser ? updateUser(editingUser.id, form) : createUser(form);
+    const res = editingUser ? await updateUser(editingUser.id, form) : await createUser(form);
     if (!res.ok) {
       setFormError(res.error);
       return;

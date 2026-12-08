@@ -104,7 +104,7 @@ export default function FleetPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -119,7 +119,7 @@ export default function FleetPage() {
       return;
     }
 
-    const res = editingVehicle ? updateVehicle(editingVehicle.id, form) : createVehicle(form);
+    const res = editingVehicle ? await updateVehicle(editingVehicle.id, form) : await createVehicle(form);
     if (!res.ok) {
       setFormError(res.error);
       return;
@@ -134,9 +134,9 @@ export default function FleetPage() {
     setModalOpen(false);
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
     if (!confirmTarget) return;
-    const res = deleteOrToggleVehicle(confirmTarget.vehicle.id, confirmTarget.mode);
+    const res = await deleteOrToggleVehicle(confirmTarget.vehicle.id, confirmTarget.mode);
     if (!res.ok) {
       setAlert({ type: 'error', text: res.error });
     } else {

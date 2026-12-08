@@ -106,6 +106,14 @@ export default function DashboardPage() {
     }));
   }, [activeCargo]);
 
+  const trendData = useMemo(() => {
+    return MONTHLY_VOLUME_TREND.map((item, idx) =>
+      idx === MONTHLY_VOLUME_TREND.length - 1
+        ? { ...item, recordedVolume: Number(totalCargoVolume.toFixed(2)) }
+        : item
+    );
+  }, [totalCargoVolume]);
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
@@ -195,7 +203,7 @@ export default function DashboardPage() {
           </div>
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MONTHLY_VOLUME_TREND} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
+              <AreaChart data={trendData} margin={{ top: 10, right: 12, left: -12, bottom: 0 }}>
                 <defs>
                   <linearGradient id="volFill" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#2563eb" stopOpacity={0.22} />

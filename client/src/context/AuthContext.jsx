@@ -1,67 +1,55 @@
 import { createContext, useContext, useState, useEffect } from 'react';
-import { INITIAL_USERS } from '../services/mockData';
+import { api, TOKEN_STORAGE_KEY } from '../services/api';
 
 const AuthContext = createContext(null);
-const SESSION_KEY = 'slms_demo_session_v1';
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem(SESSION_KEY);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+
+    api
+      .getMe()
+      .then((res) => {
+        setUser(res.user);
+      })
+      .catch(() => {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setUser(null);
+      })
+      .finally(() => {
+        setAuthLoading(false);
+      });
+  }, []);
+
+  const login = async (email, password) => {
     try {
-      if (user) {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(user));
-      } else {
-        localStorage.removeItem(SESSION_KEY);
-      }
-    } catch {
-      // Ignore storage errors
+      const res = await api.login(email, password);
+      localStorage.setItem(TOKEN_STORAGE_KEY, res.token);
+      setUser(res.user);
+      return { ok: true, user: res.user };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Authentication failed.' };
     }
-  }, [user]);
-
-  const login = (email, password, availableUsers = INITIAL_USERS) => {
-    const normalizedEmail = String(email || '').trim().toLowerCase();
-    const matched = availableUsers.find(
-      (u) => u.email.toLowerCase() === normalizedEmail
-    );
-
-    if (!matched) {
-      return { ok: false, error: 'Invalid email address or password.' };
-    }
-
-    if (matched.status !== 'Active') {
-      return {
-        ok: false,
-        error: 'This user account is deactivated. Contact an Administrator.',
-      };
-    }
-
-    if (matched.passwordDemo !== password) {
-      return { ok: false, error: 'Invalid email address or password.' };
-    }
-
-    const sessionUser = {
-      id: matched.id,
-      fullName: matched.fullName,
-      email: matched.email,
-      role: matched.role,
-      branchIds: matched.branchIds,
-      department: matched.department,
-    };
-
-    setUser(sessionUser);
-    return { ok: true, user: sessionUser };
   };
 
-  const logout = () => {
-    setUser(null);
+  const logout = async () => {
+    try {
+      if (localStorage.getItem(TOKEN_STORAGE_KEY)) {
+        await api.logout();
+      }
+    } catch {
+      // Proceed with local sign-out even if token already expired
+    } finally {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      setUser(null);
+    }
   };
 
   const refreshSessionUser = (updatedUser) => {
@@ -78,7 +66,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, refreshSessionUser }}>
+    <AuthContext.Provider value={{ user, authLoading, login, logout, refreshSessionUser }}>
       {children}
     </AuthContext.Provider>
   );

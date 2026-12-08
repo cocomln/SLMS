@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Boxes, Lock, Mail, AlertCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useData } from '../context/DataContext';
 
 const DEMO_ACCOUNTS = [
   { label: 'Administrator', email: 'admin@slms.local', pass: 'Admin@123' },
@@ -14,14 +13,13 @@ const DEMO_ACCOUNTS = [
 export default function LoginPage() {
   const navigate = useNavigate();
   const { login } = useAuth();
-  const { users, recordLoginAudit } = useData();
 
   const [email, setEmail] = useState('admin@slms.local');
   const [password, setPassword] = useState('Admin@123');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -31,7 +29,7 @@ export default function LoginPage() {
     }
 
     setSubmitting(true);
-    const result = login(email, password, users);
+    const result = await login(email, password);
     setSubmitting(false);
 
     if (!result.ok) {
@@ -39,7 +37,6 @@ export default function LoginPage() {
       return;
     }
 
-    recordLoginAudit(result.user);
     navigate('/dashboard', { replace: true });
   };
 

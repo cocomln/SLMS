@@ -41,8 +41,17 @@ const NAV_ITEMS = [
 
 export default function DashboardLayout() {
   const { user, logout } = useAuth();
-  const { branches, vehicles, cargoRecords, notifications, markNotificationRead, markAllNotificationsRead } =
-    useData();
+  const {
+    branches,
+    vehicles,
+    cargoRecords,
+    notifications,
+    loading,
+    apiError,
+    refreshAllData,
+    markNotificationRead,
+    markAllNotificationsRead,
+  } = useData();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -102,8 +111,8 @@ export default function DashboardLayout() {
     return results;
   }, [searchQuery, branches, vehicles, cargoRecords]);
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     navigate('/login');
   };
 
@@ -396,7 +405,26 @@ export default function DashboardLayout() {
 
         {/* Main Content */}
         <main className="flex-1 p-4 sm:p-6">
-          <div className="mx-auto max-w-7xl">
+          <div className="mx-auto max-w-7xl space-y-4">
+            {apiError && (
+              <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+                <span>
+                  <strong>API Connection Error:</strong> {apiError}
+                </span>
+                <button
+                  type="button"
+                  onClick={refreshAllData}
+                  className="rounded-lg bg-rose-600 px-3 py-1 font-semibold text-white hover:bg-rose-700"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+            {loading && (
+              <div className="rounded-xl border border-brand-100 bg-brand-50/70 px-4 py-2 text-xs font-medium text-brand-700">
+                Synchronizing administrative records with PostgreSQL...
+              </div>
+            )}
             <Outlet />
           </div>
         </main>

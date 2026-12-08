@@ -88,7 +88,7 @@ export default function BranchesPage() {
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -103,8 +103,8 @@ export default function BranchesPage() {
     }
 
     const res = editingBranch
-      ? updateBranch(editingBranch.id, form)
-      : createBranch(form);
+      ? await updateBranch(editingBranch.id, form)
+      : await createBranch(form);
 
     if (!res.ok) {
       setFormError(res.error);
@@ -118,9 +118,9 @@ export default function BranchesPage() {
     setModalOpen(false);
   };
 
-  const handleConfirmAction = () => {
+  const handleConfirmAction = async () => {
     if (!confirmTarget) return;
-    const res = deleteOrDeactivateBranch(confirmTarget.branch.id, confirmTarget.mode);
+    const res = await deleteOrDeactivateBranch(confirmTarget.branch.id, confirmTarget.mode);
     if (!res.ok) {
       setActionAlert({ type: 'error', text: res.error });
     } else {

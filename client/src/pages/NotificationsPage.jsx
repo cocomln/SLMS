@@ -36,10 +36,11 @@ export default function NotificationsPage() {
     [notifications]
   );
 
-  const handleBroadcast = (e) => {
+  const handleBroadcast = async (e) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) return;
-    sendAdminBroadcast(title.trim(), message.trim());
+    const res = await sendAdminBroadcast(title.trim(), message.trim());
+    if (res && !res.ok) return;
     setTitle('');
     setMessage('');
     setSentSuccess(true);

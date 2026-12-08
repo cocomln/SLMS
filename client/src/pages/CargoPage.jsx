@@ -124,7 +124,7 @@ export default function CargoPage() {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -139,8 +139,8 @@ export default function CargoPage() {
     }
 
     const res = editingRecord
-      ? updateCargoRecord(editingRecord.id, form)
-      : createCargoRecord(form);
+      ? await updateCargoRecord(editingRecord.id, form)
+      : await createCargoRecord(form);
 
     if (!res.ok) {
       setFormError(res.error);
@@ -156,9 +156,9 @@ export default function CargoPage() {
     setModalOpen(false);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    const res = deleteCargoRecord(deleteTarget.id);
+    const res = await deleteCargoRecord(deleteTarget.id);
     if (!res.ok) {
       setAlert({ type: 'error', text: res.error });
     } else {
