@@ -183,5 +183,6 @@ initDatabase()
     process.exitCode = 1;
   })
   .finally(async () => {
-    await pool.end();
+    await pool.end().catch(() => {});
+    process.exit(process.exitCode || 0);
   });
